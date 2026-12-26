@@ -1,0 +1,172 @@
+import random                      # 1. Подключаем модуль для генерации псевдослучайных чисел
+import time                        # 2. Подключаем модуль для точного замера времени выполнения
+
+
+def generate_data():               # 3. Объявляем функцию генерации общих данных из Части 0
+    random.seed(42)                # 4. Фиксируем seed, чтобы у всех студентов массивы совпали
+    base = [                       # 5. Создаём базовый список из 5000 случайных чисел [0..9999]
+        random.randint(0, 9999)    # 6. Генерируем одно случайное целое число в диапазоне 0..9999
+        for _ in range(5000)        # 7. Повторяем генерацию 5000 раз
+    ]
+
+    nearly = sorted(base)          # 8. Делаем отсортированную копию base для набора D
+    for _ in range(50):            # 9. Выполняем 50 случайных перестановок соседних элементов
+        i = random.randint(        # 10. Выбираем индекс i так, чтобы i+1 не вышел за границу
+            0, len(nearly) - 2     # 11. Верхняя граница len(nearly) - 2
+        )
+        nearly[i], nearly[i + 1] = ( # 12. Меняем местами соседние элементы nearly[i] и nearly[i+1]
+            nearly[i + 1], nearly[i]
+        )
+
+    return {                       # 13. Возвращаем словарь со всеми 5 наборами данных
+        "A_random": base,          # 14. Случайный массив
+        "B_sorted": sorted(base),  # 15. Отсортированный по возрастанию
+        "C_reverse": sorted(       # 16. Отсортированный по убыванию
+            base, reverse=True
+        ),
+        "D_nearly": nearly,        # 17. Почти отсортированный (50 соседних обменов)
+        "E_dups": [                # 18. Массив из 5000 элементов, но всего 50 уникальных значений
+            random.randint(0, 49)
+            for _ in range(5000)
+        ],
+    }
+
+
+def bubble_sort(a):                # 19. Базовая пузырьковая сортировка (Часть 1)
+    arr = a.copy()                 # 20. Копируем входной список, чтобы не мутировать оригинал
+    n = len(arr)                   # 21. Сохраняем длину массива
+    cmp_count = 0                  # 22. Счётчик сравнений соседних элементов
+    swap_count = 0                 # 23. Счётчик обменов (перестановок)
+
+    for i in range(n):             # 24. Внешний цикл: номер прохода
+        for j in range(0, n - 1 - i):  # 25. Внутренний цикл: идём до неотсортированного хвоста
+            cmp_count += 1         # 26. Фиксируем одно сравнение arr[j] и arr[j + 1]
+            if arr[j] > arr[j + 1]:  # 27. Если левый элемент больше правого — нужен обмен
+                arr[j], arr[j + 1] = arr[j + 1], arr[j]  # 28. Меняем элементы местами
+                swap_count += 1    # 29. Фиксируем один обмен
+    return arr, cmp_count, swap_count  # 30. Возвращаем результат и оба счётчика
+
+
+def bubble_sort_flag(a):           # 31. Модификация 1: флаг раннего выхода
+    arr = a.copy()                 # 32. Работаем с копией массива
+    n = len(arr)                   # 33. Длина массива
+    cmp_count = 0                  # 34. Счётчик сравнений
+    swap_count = 0                 # 35. Счётчик обменов
+
+    for i in range(n):             # 36. Внешний цикл по проходам
+        swapped = False            # 37. Флаг: были ли обмены на текущем проходе
+        for j in range(0, n - 1 - i):  # 38. Проход слева направо
+            cmp_count += 1         # 39. Считаем сравнение
+            if arr[j] > arr[j + 1]:  # 40. Проверяем порядок пары
+                arr[j], arr[j + 1] = arr[j + 1], arr[j]  # 41. Меняем местами
+                swap_count += 1    # 42. Считаем обмен
+                swapped = True     # 43. Отмечаем, что обмен произошёл
+        if not swapped:            # 44. Если обменов не было — массив уже отсортирован
+            break                  # 45. Досрочно выходим из внешнего цикла
+    return arr, cmp_count, swap_count  # 46. Возвращаем результат и счётчики
+
+
+def bubble_sort_bound(a):          # 31b. Модификация 2: граница последнего обмена
+    arr = a.copy()                 # Копия массива
+    bound = len(arr) - 1           # Текущая правая граница прохода
+    cmp_count = 0                  # Счётчик сравнений
+    swap_count = 0                 # Счётчик обменов
+
+    while bound > 0:               # Пока левее границы ещё есть элементы для проверки
+        last_swap = 0              # Позиция последнего обмена на текущем проходе
+        for j in range(bound):     # Идём строго до границы bound
+            cmp_count += 1         # Считаем сравнение
+            if arr[j] > arr[j + 1]:  # Если порядок нарушен
+                arr[j], arr[j + 1] = arr[j + 1], arr[j]  # Обмен
+                swap_count += 1    # Считаем обмен
+                last_swap = j      # Запоминаем индекс левого элемента последнего обмена
+        bound = last_swap          # Сдвигаем границу: правее неё всё уже на своих местах
+    return arr, cmp_count, swap_count
+
+
+def cocktail_sort(a):              # Модификация 3: шейкерная сортировка (проходы туда-сюда)
+    arr = a.copy()                 # Копия массива
+    left = 0                       # Левая граница неотсортированного участка
+    right = len(arr) - 1           # Правая граница неотсортированного участка
+    cmp_count = 0                  # Счётчик сравнений
+    swap_count = 0                 # Счётчик обменов
+
+    while left < right:            # Пока границы не сомкнулись
+        new_right = left           # Кандидат на новую правую границу
+        for j in range(left, right):  # Проход слева направо («тяжёлые» уходят вправо)
+            cmp_count += 1
+            if arr[j] > arr[j + 1]:
+                arr[j], arr[j + 1] = arr[j + 1], arr[j]
+                swap_count += 1
+                new_right = j
+        right = new_right          # Сужаем правую границу
+
+        new_left = right           # Кандидат на новую левую границу
+        for j in range(right, left, -1):  # Проход справа налево («лёгкие» идут влево)
+            cmp_count += 1
+            if arr[j - 1] > arr[j]:
+                arr[j - 1], arr[j] = arr[j], arr[j - 1]
+                swap_count += 1
+                new_left = j
+        left = new_left            # Сужаем левую границу
+    return arr, cmp_count, swap_count
+
+
+def bubble_or_counting_sort(a, unique_threshold=200):  # Модификация 4: порог для counting sort
+    arr = a.copy()                 # Копия массива
+    n = len(arr)                   # Длина массива
+    if n <= 1:                     # Краевой случай: пустой или одноэлементный список
+        return arr, 0, 0
+
+    # Оцениваем число уникальных значений (для отчёта фиксируем как «служебные» операции)
+    unique_count = len(set(arr))   # Множество уникальных значений
+    if unique_count <= unique_threshold:  # Если уникальных мало — используем подсчёт
+        min_val = min(arr)         # Минимум диапазона
+        max_val = max(arr)         # Максимум диапазона
+        counts = [0] * (max_val - min_val + 1)  # Массив частот
+        for x in arr:              # Подсчитываем вхождения каждого значения
+            counts[x - min_val] += 1
+        result = []                # Выходной список
+        for idx, cnt in enumerate(counts):  # Восстанавливаем отсортированный массив
+            val = min_val + idx
+            result.extend([val] * cnt)
+        return result, 0, 0        # Попарных сравнений/обменов пузырька нет
+
+    return bubble_sort_bound(a)    # Если уникальных много — запускаем границу последнего обмена
+
+
+def benchmark(name, fn, data):     # Вспомогательная функция замера и проверки
+    copy_data = data.copy()        # Гарантируем, что исходный словарь не пострадает
+    t0 = time.perf_counter()       # Начальная метка времени
+    res, cmps, swaps = fn(copy_data)  # Запускаем алгоритм
+    elapsed_ms = (time.perf_counter() - t0) * 1000  # Длительность в миллисекундах
+    assert res == sorted(data), f"Ошибка корректности на {name} в {fn.__name__}"  # Самопроверка
+    return cmps, swaps, elapsed_ms
+
+
+def main():                        # Главная точка входа: печатает все таблицы за один запуск
+    data = generate_data()         # Генерируем наборы A–E
+    n = len(data["A_random"])      # Размер массива (5000)
+    expected_cmps = n * (n - 1) // 2  # Ожидаемое число сравнений наивного пузырька
+    print(f"n = {n}, ожидаемое число сравнений (n*(n-1)//2) = {expected_cmps}\n")
+
+    variants = [                   # Список всех версий для сравнения
+        ("Base", bubble_sort),
+        ("Mod1_Flag", bubble_sort_flag),
+        ("Mod2_Bound", bubble_sort_bound),
+        ("Mod3_Cocktail", cocktail_sort),
+        ("Mod4_Counting", bubble_or_counting_sort),
+    ]
+
+    for label, fn in variants:     # Печатаем таблицу для каждой версии
+        print(f"=== {label} ===")
+        print(f"{'Dataset':<12} | {'cmp':>10} | {'swap':>10} | {'time_ms':>10}")
+        print("-" * 53)
+        for name, arr in data.items():
+            cmps, swaps, ms = benchmark(name, fn, arr)
+            print(f"{name:<12} | {cmps:>10} | {swaps:>10} | {ms:>10.2f}")
+        print()
+
+
+if __name__ == "__main__":         # Запускаем main() только при прямом выполнении файла
+    main()
